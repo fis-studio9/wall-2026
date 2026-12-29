@@ -1,5 +1,5 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="robots" content="noindex">
-<meta name="viewport" content="width=device-width,initial-scale=1"><!--v13--><title>جدار اللحظات ٢٠٢٦</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><!--v14--><title>جدار اللحظات ٢٠٢٦</title>
 <style>
 body{margin:0;background:#12060a;color:#f2ede6;font:16px system-ui;text-align:center;padding:16px}
 canvas{width:min(100%,720px);aspect-ratio:16/9;border-radius:10px;background:#1E0B0F;display:block;margin:12px auto}
@@ -39,6 +39,7 @@ label.off{opacity:.4;pointer-events:none}
 <a id="clear">امسح الكل وابدأ من جديد</a>
 </div>
 <div id="s">صورك تبقى بجوالك وما تنرفع لأي مكان</div>
+<div style="font-size:12px;color:#765;margin-top:16px">النسخة ١٤</div>
 <canvas id="c" width="1920" height="1080"></canvas>
 <script>
 const oops=e=>{const s=document.getElementById('s');if(s)s.textContent='خطأ: '+(e&&e.message||e);};
@@ -221,7 +222,7 @@ async function run(){
 }
 $('go').onclick=run;
 /* ── صنع الفديو صورة صورة: ما يعتمد على سرعة الجوال فما يعلق ── */
-const FPS=30,VT=[[15.55,17.73],[17.58,20.13],[19.98,22.1]];
+const VT=[[15.55,17.73],[17.58,20.13],[19.98,22.1]];
 async function seekVideos(t){
   for(let i=0;i<3;i++){
     const [a,b]=VT[i],mt=vslot(i);if(t<a||t>b||!mt||!mt.v)continue;
@@ -230,16 +231,17 @@ async function seekVideos(t){
     if(v.readyState>=2){gl.bindTexture(3553,mt.tex);gl.texImage2D(3553,0,6408,6408,5121,v);}
   }
 }
+/* مثل فديوك: ٦٠ فريم. إذا الجوال ما يقدر، ينزل لأقل */
 async function config(){
   if(!window.VideoEncoder||!window.VideoFrame)throw new Error('المتصفح قديم، حدّث الجوال وافتح الرابط في سفاري');
-  for(const [w,h,codec] of [[1920,1080,'avc1.640028'],[1920,1080,'avc1.4d0028'],[1920,1080,'avc1.42e028'],[1280,720,'avc1.4d001f'],[1280,720,'avc1.42e01f']]){
-    const c={codec,width:w,height:h,bitrate:w>1280?8e6:5e6,framerate:FPS,avc:{format:'avc'}};
+  for(const [w,h,fps,codec] of [[1920,1080,60,'avc1.64002a'],[1920,1080,60,'avc1.4d002a'],[1920,1080,60,'avc1.42e02a'],[1280,720,60,'avc1.640020'],[1920,1080,30,'avc1.640028'],[1920,1080,30,'avc1.42e028'],[1280,720,30,'avc1.42e01f']]){
+    const c={codec,width:w,height:h,framerate:fps,bitrate:w>1280?(fps>30?12e6:8e6):6e6,avc:{format:'avc'}};
     try{if((await VideoEncoder.isConfigSupported(c)).supported)return c}catch(e){}
   }
   throw new Error('هالجوال ما يقدر يصنع الفديو');
 }
 async function make(){
-  await ready;const c=await config();cv.width=c.width;cv.height=c.height;
+  await ready;const c=await config(),FPS=c.framerate;cv.width=c.width;cv.height=c.height;
   const out=[];let desc=null,err=null;
   const enc=new VideoEncoder({error:e=>{err=e},output:(ch,meta)=>{
     const d=new Uint8Array(ch.byteLength);ch.copyTo(d);out.push({d,key:ch.type==='key',ts:ch.timestamp});
@@ -248,24 +250,24 @@ async function make(){
   enc.configure(c);const n=Math.round(DUR*FPS);
   for(let i=0;i<n;i++){
     await seekVideos(i/FPS);draw(i/FPS);
-    const fr=new VideoFrame(cv,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});enc.encode(fr,{keyFrame:i%60===0});fr.close();
-    while(enc.encodeQueueSize>3&&!err)await sleep(4);
+    const fr=new VideoFrame(cv,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});enc.encode(fr,{keyFrame:i%(FPS*2)===0});fr.close();
+    while(enc.encodeQueueSize>5&&!err)await sleep(4);
     if(err)throw err;
-    if(i%6===0){wait(i/n,'نسوي فديوك… خلك في الصفحة');await sleep(0);}
+    if(i%12===0){wait(i/n,'نسوي فديوك… خلك في الصفحة');await sleep(0);}
   }
   await enc.flush();enc.close();
   if(err)throw err;if(!desc||out.length<n-2)throw new Error('الفديو طلع ناقص');
-  return mp4(out,desc,c.width,c.height);
+  return mp4(out,desc,c.width,c.height,FPS);
 }
 /* ── ملف MP4: الصور من الجوال، والصوت جاهز من فديوك ── */
-function mp4(vs,avcC,w,h){
+function mp4(vs,avcC,w,h,FPS){
   const te=new TextEncoder(),str=x=>te.encode(x),Z=k=>new Uint8Array(k),B=(...x)=>new Uint8Array(x);
   const cat=(...a)=>{let k=0;for(const x of a)k+=x.length;const o=Z(k);let p=0;for(const x of a){o.set(x,p);p+=x.length}return o};
   const u32=x=>B(x>>>24&255,x>>>16&255,x>>>8&255,x&255),u16=x=>B(x>>>8&255,x&255),list=a=>{const o=Z(a.length*4),dv=new DataView(o.buffer);a.forEach((x,i)=>dv.setUint32(i*4,x>>>0));return o};
   const box=(t,...a)=>{const b=cat(...a);return cat(u32(b.length+8),str(t),b)},full=(t,ver,fl,...a)=>box(t,B(ver,fl>>16&255,fl>>8&255,fl&255),...a);
   const MX=list([65536,0,0,0,65536,0,0,0,1073741824]),ms=Math.round(DUR*1000);
   const bin=Uint8Array.from(atob(SND.data),x=>x.charCodeAt(0));let p=0;const as=SND.sizes.map(k=>({d:bin.subarray(p,p+=k)}));
-  const V={id:1,s:vs,ts:30000,delta:1000,chunks:[]},A={id:2,s:as,ts:SND.rate,delta:1024,chunks:[]},order=[];
+  const V={id:1,s:vs,ts:30000,delta:30000/FPS,chunks:[]},A={id:2,s:as,ts:SND.rate,delta:1024,chunks:[]},order=[];
   let vi=0,ai=0;
   for(let sec=1;vi<vs.length||ai<as.length;sec++){
     const v2=Math.min(vs.length,sec*FPS),a2=Math.min(as.length,Math.ceil(sec*SND.rate/1024));
@@ -280,7 +282,7 @@ function mp4(vs,avcC,w,h){
       :box('mp4a',Z(6),u16(1),Z(8),u16(SND.ch),u16(16),u32(0),u32(SND.rate*65536),full('esds',0,0,desc(3,u16(2),B(0),desc(4,B(64,21,0,0,0),u32(160000),u32(160000),desc(5,B(...SND.asc))),desc(6,B(2)))));
     const parts=[full('stsd',0,0,u32(1),entry),full('stts',0,0,list([1,n,T.delta]))];
     if(video){
-      const cto=vs.map((q,i)=>(Math.round(q.ts*FPS/1e6)-i)*1000);
+      const cto=vs.map((q,i)=>(Math.round(q.ts*FPS/1e6)-i)*T.delta);
       if(cto.some(x=>x))parts.push(full('ctts',1,0,u32(n),list(cto.flatMap(x=>[1,x]))));
       const keys=vs.flatMap((q,i)=>q.key?[i+1]:[]);parts.push(full('stss',0,0,u32(keys.length),list(keys)));
     }
