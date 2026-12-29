@@ -1,5 +1,5 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="robots" content="noindex">
-<meta name="viewport" content="width=device-width,initial-scale=1"><!--v5--><title>جدار اللحظات ٢٠٢٦</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><!--v6--><title>جدار اللحظات ٢٠٢٦</title>
 <style>
 body{margin:0;background:#12060a;color:#f2ede6;font:16px system-ui;text-align:center;padding:16px}
 canvas{width:min(100%,720px);aspect-ratio:16/9;border-radius:10px;background:#1E0B0F;display:block;margin:12px auto}
@@ -11,22 +11,12 @@ button:disabled{opacity:.4} [hidden]{display:none} input{position:absolute;width
 .bar i{display:block;height:100%;width:0;background:#E3B878}#wt{margin-top:8px;color:#cbb}
 #save{background:#E3B878;color:#1E0B0F;font-size:20px}
 label small{display:block;font:400 13px system-ui;opacity:.85}
-#busy{position:fixed;inset:0;background:#12060af2;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:20px}
-#busy[hidden]{display:none}
-#busy p{color:#cbb;font-size:16px;line-height:1.8}#busy a{margin-top:30px;text-decoration:underline;color:#a89;font-size:15px;cursor:pointer}
-.spin{width:56px;height:56px;border:5px solid #2D141A;border-top-color:#E3B878;border-radius:50%;animation:r 1s linear infinite;margin-bottom:18px}
-@keyframes r{to{transform:rotate(360deg)}}
-body.rec{overflow:hidden}
-body.rec canvas{position:fixed;left:0;top:50%;transform:translateY(-50%);width:100%;margin:0;z-index:6;border-radius:0}
-body.rec #wait{position:fixed;left:0;right:0;top:6%;margin:auto;z-index:7}
-body.rec::before{content:"";position:fixed;inset:0;background:#12060a;z-index:5}
 </style></head><body>
 <h2>فديوك لسنة ٢٠٢٦</h2>
 <label>١ · اختر صورك <small id="np">٠ من ٤٤</small><input id="f" type="file" accept="image/*" multiple></label>
 <label>٢ · اختر ٣ فديوهات <small id="nv">٠ من ٣</small><input id="fv" type="file" accept="video/*" multiple></label>
 <div style="font-size:14px;color:#a89">لو أقل، تتكرر. الفديو ٣ ثواني أو أكثر</div>
 <button id="go" disabled>٣ · سوّ فديوي</button>
-<div id="busy" hidden><div class="spin"></div><b>جوالك يجهز الملفات…</b><p>ممكن ياخذ دقيقة أو أكثر،<br>خصوصاً الفديوهات. لا تطلع</p><a id="x">رجوع</a></div>
 <div id="wait" hidden><div id="pct">0%</div><div class="bar"><i id="bar"></i></div><div id="wt"></div></div>
 <button id="save" hidden>⬇︎ حمّل الفديو</button>
 <div id="s">صورك تبقى بجوالك وما تنرفع لأي مكان</div>
@@ -178,12 +168,11 @@ function load(f){return new Promise(res=>{
 });}
 for(const k in TXT){const im=new Image();im.onload=()=>{text[k]={tex:tex(im),w:im.width,h:im.height};if(!rec)draw(3);};im.src=TXT[k];}
 let rec=null;
-const busy=v=>$('busy').hidden=!v,AR=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
-$('x').onclick=()=>busy(false);
+const WAITMSG='⏳ بعد ما تضغط ✓ انتظر هنا، جوالك يجهز الملفات…',HOME=$('s').textContent,AR=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 for(const id of ['f','fv']){const vid=id==='fv',max=vid?3:44,inp=$(id);
-  inp.onclick=()=>busy(true);inp.addEventListener('cancel',()=>busy(false));
+  inp.onclick=()=>{$('s').textContent=WAITMSG};inp.addEventListener('cancel',()=>{$('s').textContent=HOME});
   inp.onchange=async()=>{
-    busy(false);const fs=[...inp.files].slice(0,max);if(!fs.length){$('s').textContent='ما وصلني ولا ملف، جرّب مرة ثانية';return;}
+    const fs=[...inp.files].slice(0,max);if(!fs.length){$('s').textContent='ما وصلني ولا ملف، جرّب مرة ثانية';return;}
     $('go').disabled=true;$('save').hidden=true;
     const old=LIST.filter(m=>!!m.v===vid),keep=LIST.filter(m=>!!m.v!==vid),got=[];let bad=0;old.forEach(m=>gl.deleteTexture(m.tex));LIST=keep;
     for(const [i,f] of fs.entries()){wait(i/fs.length,`نجهز ${vid?'الفديو':'الصورة'} ${i+1} من ${fs.length}… انتظر`);const m=await load(f);if(m){got.push(m);LIST.push(m);}else bad++;}
