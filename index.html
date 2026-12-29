@@ -1,5 +1,5 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="robots" content="noindex">
-<meta name="viewport" content="width=device-width,initial-scale=1"><!--v7--><title>جدار اللحظات ٢٠٢٦</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><!--v8--><title>جدار اللحظات ٢٠٢٦</title>
 <style>
 body{margin:0;background:#12060a;color:#f2ede6;font:16px system-ui;text-align:center;padding:16px}
 canvas{width:min(100%,720px);aspect-ratio:16/9;border-radius:10px;background:#1E0B0F;display:block;margin:12px auto}
@@ -12,12 +12,14 @@ button:disabled{opacity:.4} [hidden]{display:none} input{position:absolute;width
 #save{background:#E3B878;color:#1E0B0F;font-size:20px}
 label small{display:block;font:400 13px system-ui;opacity:.85}
 label.off{opacity:.4;pointer-events:none}
+.spin{width:64px;height:64px;margin:6px auto 12px;border:6px solid #2D141A;border-top-color:#E3B878;border-radius:50%;animation:r 1s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
 </style></head><body>
 <h2>فديوك لسنة ٢٠٢٦</h2>
 <div class="need"><div><b>٤٤</b><span>صورة</span></div><div><b>٣</b><span>فديوهات (٣ ثواني أو أكثر)</span></div></div>
 <label id="pick">اختر صورك وفديوهاتك<input id="f" type="file" accept="image/*,video/*" multiple></label>
 <div style="font-size:14px;color:#a89">بعد ✓ يبدأ لحاله. لو أقل من العدد تتكرر</div>
-<div id="wait" hidden><div id="pct">0%</div><div class="bar"><i id="bar"></i></div><div id="wt"></div></div>
+<div id="wait" hidden><div class="spin"></div><div id="pct">0%</div><div class="bar" id="pb"><i id="bar"></i></div><div id="wt"></div></div>
 <button id="save" hidden>⬇︎ حمّل الفديو</button>
 <button id="go" hidden>حاول مرة ثانية</button>
 <div id="s">صورك تبقى بجوالك وما تنرفع لأي مكان</div>
@@ -65,7 +67,7 @@ function photo(mt,m,x,y,w,h,o={}){
 }
 /* ── الوسائط: ٤٧ خانة مثل المشروع ── */
 let LIST=[],ORD=[],file=null;
-const wait=(p,t)=>{$('wait').hidden=p==null;if(p==null)return;const n=Math.round(cl(p)*100);$('pct').textContent=n+'%';$('bar').style.width=n+'%';$('wt').textContent=t;};
+const wait=(p,t)=>{$('wait').hidden=p==null;if(p==null)return;const n=Math.round(cl(p)*100);$('pct').hidden=$('pb').hidden=p<0;$('pct').textContent=n+'%';$('bar').style.width=n+'%';$('wt').textContent=t;};
 /* الترتيب مثل المشروع: ١–٤ صور، ٥–٧ فديوهات، والباقي لحظات */
 function arrange(){const ph=LIST.filter(m=>!m.v),vd=LIST.filter(m=>m.v),a=ph.slice(0,4),b=vd.slice(0,3);ORD=[...a,...b,...ph.slice(4),...vd.slice(3)];}
 const slot=n=>ORD.length?ORD[(n-1)%ORD.length]:null;
@@ -172,9 +174,10 @@ ready.then(()=>{if(!LIST.length)draw(3)});
 const AR=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let running=false;
 const lockUI=v=>{running=v;$('f').disabled=v;$('pick').classList.toggle('off',v)};
-$('f').onclick=()=>{$('s').textContent='⏳ بعد ما تضغط ✓ انتظر هنا، جوالك يجهز الملفات…'};
+$('f').onclick=()=>{$('s').textContent='';wait(-1,'جوالك يجهز الملفات… انتظر ولا تطلع')};
+$('f').addEventListener('cancel',()=>wait(null));
 $('f').onchange=async()=>{
-  const all=[...$('f').files];$('f').value='';if(!all.length||running)return;
+  const all=[...$('f').files];$('f').value='';if(!all.length||running){if(!running)wait(null);return;}
   const fs=[...all.filter(f=>!isVid(f)).slice(0,44),...all.filter(isVid).slice(0,3)];
   lockUI(true);$('save').hidden=$('go').hidden=true;$('s').textContent='';LIST.forEach(m=>gl.deleteTexture(m.tex));LIST=[];ORD=[];
   for(const [i,f] of fs.entries()){wait(i/fs.length,`نجهز ملفاتك ${AR(i+1)} من ${AR(fs.length)}…`);const m=await load(f);if(m)LIST.push(m);}
