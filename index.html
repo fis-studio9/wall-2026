@@ -1,5 +1,5 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="robots" content="noindex">
-<meta name="viewport" content="width=device-width,initial-scale=1"><!--v4--><title>جدار اللحظات ٢٠٢٦</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><!--v5--><title>جدار اللحظات ٢٠٢٦</title>
 <style>
 body{margin:0;background:#12060a;color:#f2ede6;font:16px system-ui;text-align:center;padding:16px}
 canvas{width:min(100%,720px);aspect-ratio:16/9;border-radius:10px;background:#1E0B0F;display:block;margin:12px auto}
@@ -16,6 +16,10 @@ label small{display:block;font:400 13px system-ui;opacity:.85}
 #busy p{color:#cbb;font-size:16px;line-height:1.8}#busy a{margin-top:30px;text-decoration:underline;color:#a89;font-size:15px;cursor:pointer}
 .spin{width:56px;height:56px;border:5px solid #2D141A;border-top-color:#E3B878;border-radius:50%;animation:r 1s linear infinite;margin-bottom:18px}
 @keyframes r{to{transform:rotate(360deg)}}
+body.rec{overflow:hidden}
+body.rec canvas{position:fixed;left:0;top:50%;transform:translateY(-50%);width:100%;margin:0;z-index:6;border-radius:0}
+body.rec #wait{position:fixed;left:0;right:0;top:6%;margin:auto;z-index:7}
+body.rec::before{content:"";position:fixed;inset:0;background:#12060a;z-index:5}
 </style></head><body>
 <h2>فديوك لسنة ٢٠٢٦</h2>
 <label>١ · اختر صورك <small id="np">٠ من ٤٤</small><input id="f" type="file" accept="image/*" multiple></label>
@@ -157,8 +161,9 @@ function draw(t){
   if(t>=29.5)label('end',960,545,636,eo(pr(t,29.5,30.4)),lerp(1.05,1,eo(pr(t,29.5,31)))*(end?1.03:1));
 }
 /* تحميل الملفات بحجم مناسب للجوال */
-function shrink(src,sw,sh){const k=Math.min(1,900/Math.max(sw,sh)),c=document.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c;}
+function shrink(src,sw,sh){const k=Math.min(1,720/Math.max(sw,sh)),c=document.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c;}
 const isVid=f=>f.type.startsWith('video')||/\.(mov|mp4|m4v|webm|3gp)$/i.test(f.name);
+cv.addEventListener('webglcontextlost',()=>oops('ذاكرة الجوال امتلت، جرّب ملفات أقل وحدّث الصفحة'));
 function load(f){return new Promise(res=>{
   let done=false,u;const end=x=>{if(!done){done=true;clearTimeout(timer);res(x);}};
   const ok=(s,w,h,v)=>{try{if(!w||!h)return end(null);const c=shrink(s,w,h);end({tex:tex(c),w:c.width,h:c.height,v});}catch(e){oops(e);end(null);}};
@@ -190,7 +195,9 @@ for(const id of ['f','fv']){const vid=id==='fv',max=vid?3:44,inp=$(id);
 $('go').onclick=async()=>{
   const AC=window.AudioContext||window.webkitAudioContext,ac=new AC();ac.resume();
   LIST.forEach(m=>m.v&&m.v.play().then(()=>m.v.pause()).catch(()=>{}));
-  $('go').disabled=$('f').disabled=$('fv').disabled=true;$('save').hidden=true;$('s').textContent='';wait(0,'نسوي فديوك… لا تقفل الصفحة');$('wait').scrollIntoView({behavior:'smooth',block:'center'});
+  $('go').disabled=$('f').disabled=$('fv').disabled=true;$('save').hidden=true;$('s').textContent='';wait(0,'نسوي فديوك… لا تقفل الصفحة');document.body.classList.add('rec');
+  let lock=null,left=false;try{lock=await navigator.wakeLock?.request('screen')}catch(e){}
+  const hide=()=>{if(document.hidden)left=true};document.addEventListener('visibilitychange',hide);
   const buf=await ac.decodeAudioData(Uint8Array.from(atob(SND),c=>c.charCodeAt(0)).buffer);
   const dest=ac.createMediaStreamDestination(),src=ac.createBufferSource();src.buffer=buf;src.connect(dest);src.connect(ac.destination);
   draw(0);
@@ -198,7 +205,9 @@ $('go').onclick=async()=>{
   const type=['video/mp4;codecs=avc1,mp4a','video/mp4','video/webm'].find(x=>MediaRecorder.isTypeSupported(x))||'';
   rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:10e6});const parts=[];
   rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
-  rec.onstop=()=>{const ext=rec.mimeType.includes('mp4')?'mp4':'webm';file=new File([new Blob(parts,{type:rec.mimeType})],'فديو 2026.'+ext,{type:rec.mimeType.split(';')[0]});
+  rec.onstop=()=>{document.body.classList.remove('rec');document.removeEventListener('visibilitychange',hide);lock?.release().catch(()=>{});
+    if(left){wait(null);$('s').textContent='طلعت من الصفحة وقت التجهيز، اضغط «سوّ فديوي» مرة ثانية وخلك فيها';$('go').disabled=$('f').disabled=$('fv').disabled=false;ac.close();rec=null;return;}
+    const ext=rec.mimeType.includes('mp4')?'mp4':'webm';file=new File([new Blob(parts,{type:rec.mimeType})],'فديو 2026.'+ext,{type:rec.mimeType.split(';')[0]});
     $('save').hidden=false;$('go').disabled=$('f').disabled=$('fv').disabled=false;wait(null);$('s').textContent='خلص! فديوك جاهز';$('save').scrollIntoView({behavior:'smooth',block:'center'});ac.close();LIST.forEach(m=>m.v&&m.v.pause());rec=null;};
   rec.start();const t0=ac.currentTime;src.start();
   (function loop(){const t=ac.currentTime-t0;if(t>=DUR){rec.stop();src.stop();return;}draw(t);wait(t/DUR,'نسوي فديوك… لا تقفل الصفحة');requestAnimationFrame(loop);})();
