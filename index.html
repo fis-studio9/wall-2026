@@ -1,5 +1,5 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="robots" content="noindex">
-<meta name="viewport" content="width=device-width,initial-scale=1"><!--v8--><title>جدار اللحظات ٢٠٢٦</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><!--v9--><title>جدار اللحظات ٢٠٢٦</title>
 <style>
 body{margin:0;background:#12060a;color:#f2ede6;font:16px system-ui;text-align:center;padding:16px}
 canvas{width:min(100%,720px);aspect-ratio:16/9;border-radius:10px;background:#1E0B0F;display:block;margin:12px auto}
@@ -14,14 +14,26 @@ label small{display:block;font:400 13px system-ui;opacity:.85}
 label.off{opacity:.4;pointer-events:none}
 .spin{width:64px;height:64px;margin:6px auto 12px;border:6px solid #2D141A;border-top-color:#E3B878;border-radius:50%;animation:r 1s linear infinite}
 @keyframes r{to{transform:rotate(360deg)}}
+.tip{font-size:14px;color:#c9a;margin:6px auto}
+#choose h3{margin:18px 0 4px}#choose p{margin:0;color:#a89;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:min(100%,360px);margin:10px auto}
+.th{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden;border:3px solid transparent;cursor:pointer}
+.th img{width:100%;height:100%;object-fit:cover;display:block}.th.on{border-color:#E3B878}
+.th b{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:14px;background:#E3B878;color:#1E0B0F;font:700 16px/28px system-ui}
+.th i{position:absolute;bottom:4px;left:6px;font-style:normal;text-shadow:0 1px 4px #000}
+#make{position:sticky;bottom:12px;background:#E3B878;color:#1E0B0F;font-size:20px;box-shadow:0 6px 24px #000c}
 </style></head><body>
 <h2>فديوك لسنة ٢٠٢٦</h2>
-<div class="need"><div><b>٤٤</b><span>صورة</span></div><div><b>٣</b><span>فديوهات (٣ ثواني أو أكثر)</span></div></div>
+<div class="tip">💡 يفضّل ترفق ٤٤ صورة و٣ فديوهات، ولو أقل يمشي</div>
 <label id="pick">اختر صورك وفديوهاتك<input id="f" type="file" accept="image/*,video/*" multiple></label>
-<div style="font-size:14px;color:#a89">بعد ✓ يبدأ لحاله. لو أقل من العدد تتكرر</div>
 <div id="wait" hidden><div class="spin"></div><div id="pct">0%</div><div class="bar" id="pb"><i id="bar"></i></div><div id="wt"></div></div>
 <button id="save" hidden>⬇︎ حمّل الفديو</button>
 <button id="go" hidden>حاول مرة ثانية</button>
+<div id="choose" hidden>
+<h3>اختر اللي يطلع كبير</h3><p id="pp">اضغط على الصور اللي تبيها (لين ٤). الأولى هي أول لقطة</p><div id="gp" class="grid"></div>
+<div id="vs"><h3>الفديوهات الكبيرة</h3><p id="pv">اضغط على اللي تبيه (لين ٣)</p><div id="gv" class="grid"></div></div>
+<button id="make">سوّ فديوي</button>
+</div>
 <div id="s">صورك تبقى بجوالك وما تنرفع لأي مكان</div>
 <canvas id="c" width="1920" height="1080"></canvas>
 <script>
@@ -69,9 +81,11 @@ function photo(mt,m,x,y,w,h,o={}){
 let LIST=[],ORD=[],file=null;
 const wait=(p,t)=>{$('wait').hidden=p==null;if(p==null)return;const n=Math.round(cl(p)*100);$('pct').hidden=$('pb').hidden=p<0;$('pct').textContent=n+'%';$('bar').style.width=n+'%';$('wt').textContent=t;};
 /* الترتيب مثل المشروع: ١–٤ صور، ٥–٧ فديوهات، والباقي لحظات */
-function arrange(){const ph=LIST.filter(m=>!m.v),vd=LIST.filter(m=>m.v),a=ph.slice(0,4),b=vd.slice(0,3);ORD=[...a,...b,...ph.slice(4),...vd.slice(3)];}
+let PICK={p:[],v:[]},BIG=[];
+function arrange(){const order=(all,sel)=>[...sel,...all.filter(m=>!sel.includes(m))];
+  const p=order(LIST.filter(m=>!m.v),PICK.p),v=order(LIST.filter(m=>m.v),PICK.v);BIG=v.slice(0,3);ORD=[...p.slice(0,4),...BIG,...p.slice(4),...v.slice(3)];}
 const slot=n=>ORD.length?ORD[(n-1)%ORD.length]:null;
-const vslot=i=>{const v=LIST.filter(x=>x.v);return v[i]||slot(5+i)};
+const vslot=i=>BIG[i]||slot(5+i);
 const text={};
 /* ── المشهد (نفس أرقام المشروع) ── */
 const BEAT=.5205,B=n=>5.22+n*BEAT;
@@ -155,11 +169,13 @@ function draw(t){
 }
 /* تحميل الملفات بحجم مناسب للجوال */
 function shrink(src,sw,sh){const k=Math.min(1,720/Math.max(sw,sh)),c=document.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c;}
+const small=document.createElement('canvas');small.width=small.height=160;
+const thumb=c=>{const m=Math.min(c.width,c.height);small.getContext('2d').drawImage(c,(c.width-m)/2,(c.height-m)/2,m,m,0,0,160,160);return small.toDataURL('image/jpeg',.7)};
 const isVid=f=>f.type.startsWith('video')||/\.(mov|mp4|m4v|webm|3gp)$/i.test(f.name);
 cv.addEventListener('webglcontextlost',()=>oops('ذاكرة الجوال امتلت، جرّب ملفات أقل وحدّث الصفحة'));
 function load(f){return new Promise(res=>{
   let done=false,u;const end=x=>{if(!done){done=true;clearTimeout(timer);res(x);}};
-  const ok=(s,w,h,v)=>{try{if(!w||!h)return end(null);const c=shrink(s,w,h);end({tex:tex(c),w:c.width,h:c.height,v});}catch(e){oops(e);end(null);}};
+  const ok=(s,w,h,v)=>{try{if(!w||!h)return end(null);const c=shrink(s,w,h);end({tex:tex(c),w:c.width,h:c.height,v,th:thumb(c)});}catch(e){oops(e);end(null);}};
   const timer=setTimeout(()=>end(null),15000);
   try{u=URL.createObjectURL(f);
     if(isVid(f)){const v=document.createElement('video');v.muted=v.defaultMuted=v.loop=true;v.playsInline=true;v.setAttribute('muted','');v.setAttribute('playsinline','');v.preload='auto';
@@ -173,24 +189,41 @@ const ready=Promise.all(Object.keys(TXT).map(k=>new Promise(res=>{const im=new I
 ready.then(()=>{if(!LIST.length)draw(3)});
 const AR=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let running=false;
-const lockUI=v=>{running=v;$('f').disabled=v;$('pick').classList.toggle('off',v)};
+const lockUI=v=>{running=v;$('f').disabled=v;$('make').disabled=v;$('pick').classList.toggle('off',v)};
 $('f').onclick=()=>{$('s').textContent='';wait(-1,'جوالك يجهز الملفات… انتظر ولا تطلع')};
 $('f').addEventListener('cancel',()=>wait(null));
 $('f').onchange=async()=>{
   const all=[...$('f').files];$('f').value='';if(!all.length||running){if(!running)wait(null);return;}
-  const fs=[...all.filter(f=>!isVid(f)).slice(0,44),...all.filter(isVid).slice(0,3)];
-  lockUI(true);$('save').hidden=$('go').hidden=true;$('s').textContent='';LIST.forEach(m=>gl.deleteTexture(m.tex));LIST=[];ORD=[];
-  for(const [i,f] of fs.entries()){wait(i/fs.length,`نجهز ملفاتك ${AR(i+1)} من ${AR(fs.length)}…`);const m=await load(f);if(m)LIST.push(m);}
-  arrange();
-  if(!LIST.length){wait(null);lockUI(false);$('s').textContent='ما قدرت أقرأ الملفات، صوّر الشاشة وأرسلها';return;}
-  run();
+  const fs=[...all.filter(f=>!isVid(f)).slice(0,44),...all.filter(isVid).slice(0,8)];
+  lockUI(true);$('save').hidden=$('go').hidden=$('choose').hidden=true;$('s').textContent='';LIST.forEach(m=>gl.deleteTexture(m.tex));LIST=[];ORD=[];PICK={p:[],v:[]};
+  for(const [i,f] of fs.entries()){wait(i/fs.length,'نجهز ملفاتك…');const m=await load(f);if(m)LIST.push(m);}
+  wait(null);lockUI(false);
+  if(!LIST.length){$('s').textContent='ما قدرت أقرأ الملفات، صوّر الشاشة وأرسلها';return;}
+  arrange();draw(3);showChoose();
 };
+const HINT={p:$('pp').textContent,v:$('pv').textContent};
+function paint(){for(const m of LIST){const sel=m.v?PICK.v:PICK.p,k=sel.indexOf(m);m.el.classList.toggle('on',k>=0);m.el.querySelector('b')?.remove();if(k>=0)m.el.insertAdjacentHTML('beforeend',`<b>${AR(k+1)}</b>`);}arrange();draw(3);}
+function showChoose(){
+  for(const [box,vid,max,key,msg] of [['gp',false,4,'p','pp'],['gv',true,3,'v','pv']]){
+    $(box).innerHTML='';
+    for(const m of LIST.filter(x=>!!x.v===vid)){
+      const d=document.createElement('div');d.className='th';d.innerHTML=`<img src="${m.th}" alt="">`+(vid?'<i>▶</i>':'');
+      d.onclick=()=>{if(running)return;const sel=PICK[key],k=sel.indexOf(m);$(msg).textContent=HINT[key];
+        if(k>=0)sel.splice(k,1);else if(sel.length<max)sel.push(m);else $(msg).textContent=`أقصى شي ${AR(max)}. اضغط على واحد مختار عشان تشيله`;
+        paint();};
+      m.el=d;$(box).appendChild(d);
+    }
+    $(msg).textContent=HINT[key];
+  }
+  $('vs').hidden=!LIST.some(m=>m.v);$('choose').hidden=false;$('choose').scrollIntoView({behavior:'smooth',block:'start'});
+}
+$('make').onclick=()=>{if(running)return;arrange();run();};
 async function run(){
   lockUI(true);$('save').hidden=$('go').hidden=true;$('s').textContent='';wait(0,'نسوي فديوك… خلك في الصفحة');$('wait').scrollIntoView({behavior:'smooth',block:'center'});
   let lock=null;try{lock=await navigator.wakeLock?.request('screen')}catch(e){}
   try{
     file=new File([await make()],'فديو 2026.mp4',{type:'video/mp4'});
-    const nv=LIST.filter(m=>m.v).length;$('save').hidden=false;$('s').textContent=`خلص! فديوك جاهز (${AR(LIST.length-nv)} صورة و${AR(nv)} فديو)`;
+    $('save').hidden=false;$('s').textContent='خلص! فديوك جاهز';
     wait(null);$('save').scrollIntoView({behavior:'smooth',block:'center'});
   }catch(e){wait(null);$('s').textContent='ما اكتمل: '+(e&&e.message||e)+' · صوّر الشاشة وأرسلها';$('go').hidden=false;}
   lock?.release().catch(()=>{});lockUI(false);
